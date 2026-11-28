@@ -20,7 +20,7 @@ DRAFT = "(agent draft)"
 HEADER = "| Before | After |\n| --- | --- |"
 URL = re.compile(r"[^\s<>]+")
 TAG = re.compile(r"<(/?)details\b[^>]*>", re.I)
-CODE = re.compile(r"^ {0,3}(`{3,}|~{3,}).*?^ {0,3}\1[`~]*[ \t]*$|`[^`\n]+`", re.M | re.S)
+CODE = re.compile(r"<!--.*?-->|^ {0,3}(`{3,}|~{3,}).*?^ {0,3}\1[`~]*[ \t]*$|`[^`\n]+`", re.M | re.S)
 
 
 class Refused(Exception):
@@ -28,7 +28,8 @@ class Refused(Exception):
 
 
 def details_problem(notes):
-    """GitHub ignores tags inside code, so strip code first. An early </details> closes the Agent notes block."""
+    """GitHub ignores tags inside code and HTML comments, so strip those first. An early </details> closes the Agent
+    notes block."""
     # shortcut: inline code spans of two or more backticks are not stripped, upgrade if notes ever use them.
     depth = 0
     for m in TAG.finditer(CODE.sub("", notes)):
@@ -126,9 +127,11 @@ def main():
     try:
         if args.cmd == "assemble":
             rows = [row(r) for r in args.row]
-            sys.stdout.write(assemble(args.summary, open(args.notes).read(), rows, args.preview, args.agent_draft))
+            notes = open(args.notes, newline="").read().replace("\r\n", "\n")
+            sys.stdout.write(assemble(args.summary, notes, rows, args.preview, args.agent_draft))
         else:
-            check(open(args.body).read())
+            # newline="": compare the file's real bytes, so a CRLF copy is not silently read as the LF original.
+            check(open(args.body, newline="").read())
             print("ok: the body is exactly what assemble builds")
     except Refused as e:
         print(f"pr-body: {e}", file=sys.stderr)

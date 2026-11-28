@@ -240,6 +240,28 @@ class PrBody(unittest.TestCase):
         fenced = self.assemble(notes=NOTES + "\n```html\n</details>\n```\n\nInline `</details>` too.\n")
         self.assertEqual(fenced.returncode, 0, "a tag inside code is text, which GitHub does not render")
 
+    # Round 4: an HTML comment hides a tag from GitHub, so it must not count, either way.
+    def test_a_details_tag_inside_an_html_comment_does_not_count(self):
+        ok = self.assemble(notes=NOTES + "\n<!-- <details> -->\n")
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.assertEqual(self.check(ok.stdout).returncode, 0)
+        r = self.assemble(notes="<!-- <details> -->\n\n</details>\n\n## Why\n\nexposed\n")
+        self.assertEqual(r.returncode, 1, "the comment's tag cannot pay for the real early close")
+        self.assertIn("close a <details>", r.stderr)
+
+    # Round 4: a CRLF copy is a different body.
+    def test_check_refuses_a_crlf_copy(self):
+        body = self.good()
+        f = self.write("")
+        with open(f, "w", newline="") as h:
+            h.write(body.replace("\n", "\r\n"))
+        self.assertEqual(self.run_body("check", f).returncode, 1)
+        crlf_notes = self.write("")
+        with open(crlf_notes, "w", newline="") as h:
+            h.write(NOTES.replace("\n", "\r\n"))
+        r = self.run_body("assemble", "--summary", "Adds a greeting.", "--notes", crlf_notes)
+        self.assertEqual(r.stdout, body, "CRLF notes assemble to the same LF body")
+
     # Round 3: an escaped | inside a cell is valid.
     def test_an_escaped_pipe_in_a_label_renders_in_one_cell_and_passes_check(self):
         body = self.good("--row", "Signed in \\| dark|https://x.test/b.png|https://x.test/a.png")
