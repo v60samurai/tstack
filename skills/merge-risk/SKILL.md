@@ -1,6 +1,6 @@
 ---
 name: merge-risk
-description: Rate the risk of merging a PR as low, medium or high across alignment, impact, verification, rollback cost and error detection. file-pr runs it after the verifier's PASS and puts the result at the top of the PR body. Use when filing a PR or when asked how risky a merge is.
+description: Rate the risk of merging a PR as low, medium or high across alignment, impact, verification, rollback cost and error detection. file-pr runs it after the verifier's PASS and puts the result first in the PR body's Agent notes block. Use when filing a PR or when asked how risky a merge is.
 metadata:
   credits:
     - skill: merge-risk
@@ -16,7 +16,7 @@ metadata:
 
 Adapted from Warp's `merge-risk` skill (MIT, see `NOTICE`), which credits Matt Pocock's `pr` skill.
 
-Run it on the PR head after the verifier recorded PASS for that exact commit. The result is the first block of the PR body.
+Run it on the PR head after the verifier recorded PASS for that exact commit. The result is the first thing inside the PR body's Agent notes block.
 
 ## Gather
 

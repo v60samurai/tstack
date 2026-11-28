@@ -13,7 +13,7 @@ metadata:
 
 Adapted from Warp's `write-pr-description` skill (MIT, see `NOTICE`).
 
-A PR body gives the reviewer what the diff cannot: why the change exists, what it can break, which choices had a real alternative, and what was proven. `file-pr` files the PR and owns the title and the footer lines. This skill owns the body between them.
+A PR body gives the reviewer what the diff cannot: why the change exists, what it can break, which choices had a real alternative, and what was proven. `file-pr` owns the layout: Harshit's title and summary line, the Before | After table, the Prototype link and the footer lines. This skill writes the Agent notes block that holds everything else.
 
 ## 1. Collect and check the facts
 
@@ -41,18 +41,18 @@ Look for `.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/*.md
 - Tick a box only when its statement is true. Otherwise leave it unticked with a short reason on the same line.
 - Keep machine-read content: changelog markers, issue-linking keys, media markers.
 
-The merge-risk block still goes first, above the template's first heading.
+Required template sections go inside the Agent notes block, after the merge-risk block, unless the template says they must sit at the top level of the body.
 
 ## 3. The body
 
-In this order. Drop any section that would hold one line, and let the opening carry it.
+This is the content of the Agent notes block, in this order. Drop any section that would hold one line, and let the Why paragraph carry it.
 
 1. **Merge risk.** The output of the `merge-risk` skill, unchanged.
-2. **Why.** One to three sentences on the problem and what the change does about it, in the user's terms. A reviewer who reads only this paragraph can tell whether the PR is theirs.
+2. **Why.** One to three sentences on the problem and what the change does about it, in the user's terms. It expands on the summary line above the block and does not repeat it.
 3. **Decisions.** Each choice that had a real alternative, and why the alternative lost. This is the content the diff can never recover. Where there was no real alternative, state the decision plainly and do not invent one.
 4. **Blast radius.** What this can break beyond the files it touches: callers, consumers, other repositories, data, permissions. For a permissions change, say what is now allowed that was not, and what is now refused that was allowed. Name behavior changes that are side effects of the main change.
-5. **Verification.** The output of `verdict.mjs body`, unedited. It brings its own `## Verification` heading, so do not write another. It carries the verified commit, the verdict, the verify evidence, the check results and the followups. When something was not run, the merge-risk Verification gaps already say so. Do not repeat them.
-6. **Look here first.** The one to three places where a mistake is most likely or most expensive, with file links, and what you are unsure of. On a large PR, add a reading order. See [references/review-guide.md](references/review-guide.md).
+5. **Look here first.** The one to three places where a mistake is most likely or most expensive, with file links, and what you are unsure of. On a large PR, add a reading order. See [references/review-guide.md](references/review-guide.md).
+6. **Verification.** The output of `verdict.mjs body`, unedited. It brings its own `## Verification` heading, so do not write another. It carries the verified commit, the verdict, the verify evidence, the check results and the followups. When something was not run, the merge-risk Verification gaps already say so. Do not repeat them.
 
 Followups live outside git, next to the verdict record. `verdict.mjs body` copies them into the Verification section. Do not move them anywhere else and do not fix them in this PR.
 
@@ -78,6 +78,6 @@ Rough lengths: a mechanical change is a short paragraph, a focused fix or featur
 
 - Does every claim trace to code you read or a run you can name?
 - Does the Verification section describe what ran, and say plainly what did not?
-- Is the merge-risk block first, and the `verdict.mjs body` output present, unedited, and the only `## Verification` heading?
+- Is the merge-risk block first inside Agent notes, and the `verdict.mjs body` output present, unedited, and the only `## Verification` heading?
 - Does the body match the branch as it stands now?
 - Did cutting remove a decision, a rejected alternative or an open question? Put it back.

@@ -90,8 +90,9 @@ one appears.
    until they answer.
 5. **File the PR** with the `file-pr` skill once the verdict for the head is
    PASS. A hook refuses `gh pr create` until `verdict.mjs gate` passes for
-   the head. The body opens with the `merge-risk` block and includes the
-   output of `verdict.mjs body`.
+   the head. The body follows file-pr's layout: your title and summary
+   line, a Before | After table for a visible change, a preview link when the
+   repository deploys previews, and the rest in one Agent notes block.
 6. **Babysit the PR** with the `babysit-pr` skill. Fix real findings and CI
    failures. A fix makes a new head with no verdict, so run steps 2 and 3
    again on it before you call the PR ready or merge it.

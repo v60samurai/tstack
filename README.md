@@ -12,7 +12,7 @@ not.
 | `full-send` | "full send" | Takes a change to a merged PR with nobody watching: proves it with runs, has a second agent verify it, files it, babysits it, merges it. |
 | `full-stop` | "full stop" | Same as `full-send`, but stops when the PR is ready for you to merge. |
 | `council` | "council" | Gets review from three models from different providers. Runs only when you ask. |
-| `file-pr` | "file a PR" | Files a PR whose body opens with its merge risk, then why, decisions, blast radius, verification and where to look first. |
+| `file-pr` | "file a PR" | Files a PR with your title and summary line, a Before / After table for UI changes, a preview link when one exists, and everything else in one Agent notes block. |
 | `takeover` | "take over" | Finishes someone else's PR, branch, or agent thread, and keeps their credit. |
 | `babysit-pr` | "babysit" | Watches a PR through CI and review bots, and fixes the real findings. |
 | `modernize` | "modernize" | Merges the base into an old PR and decides if it should still exist. |

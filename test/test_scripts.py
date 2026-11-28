@@ -8,6 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 AREAS = ROOT / "skills/merge-risk/scripts/sensitive-areas"
 CONFLICTS = ROOT / "skills/resolve-merge-conflicts/scripts/extract_conflict_context.py"
+PR_BODY = ROOT / "skills/file-pr/scripts/pr-body"
+PR_ASSETS = ROOT / "skills/file-pr/scripts/pr-assets"
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 
 
@@ -144,6 +146,91 @@ class ConflictCheck(unittest.TestCase):
         r = self.check(d)
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("resolved", r.stdout)
+
+
+NOTES = "**Merge risk: low**\n\n**Alignment:** good\n\nWhy it changed.\n\n## Verification\n\nVerified commit: `abc`\n"
+TABLE = "| Before | After |\n| --- | --- |\n| ![before](https://x/b.png) | ![after](https://x/a.png) |"
+
+
+class PrBody(unittest.TestCase):
+    def run_body(self, *args, stdin=None):
+        return subprocess.run([sys.executable, str(PR_BODY), *args], capture_output=True, text=True, input=stdin)
+
+    def write(self, text):
+        f = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False)
+        f.write(text)
+        f.close()
+        return f.name
+
+    def check(self, body, title=None):
+        return self.run_body("check", self.write(body), *(["--title", title] if title else []))
+
+    def test_assemble_puts_summary_table_prototype_then_one_notes_block(self):
+        r = self.run_body("assemble", "--summary", "Briefs home shows the SP count.", "--notes", self.write(NOTES),
+                          "--table", self.write(TABLE), "--preview", "https://pr-12.example.app")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        body = r.stdout
+        order = [body.index(x) for x in ("Briefs home shows", "| Before | After |", "Prototype: https://pr-12.example.app", "<details><summary>Agent notes</summary>", "Merge risk:", "## Verification", "</details>")]
+        self.assertEqual(order, sorted(order), body)
+        self.assertEqual(self.check(body).returncode, 0, self.check(body).stdout)
+
+    def test_no_ui_and_no_preview_leave_only_the_summary_and_the_notes(self):
+        r = self.run_body("assemble", "--summary", "Retries the flaky upload.", "--notes", self.write(NOTES))
+        self.assertTrue(r.stdout.startswith("Retries the flaky upload.\n\n<details><summary>Agent notes</summary>"), r.stdout)
+        self.assertNotIn("Prototype", r.stdout)
+        self.assertNotIn("| Before", r.stdout)
+
+    def test_an_agent_draft_marks_the_summary_and_must_mark_the_title(self):
+        body = self.run_body("assemble", "--summary", "Adds a retry.", "--notes", self.write(NOTES), "--agent-draft").stdout
+        self.assertTrue(body.startswith("Adds a retry. (agent draft)"), body)
+        self.assertEqual(self.check(body, "fix: retry uploads (agent draft)").returncode, 0)
+        r = self.check(body, "fix: retry uploads")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("(agent draft)", r.stdout)
+
+    def test_check_refuses_dashes_extra_sections_and_a_missing_or_second_notes_block(self):
+        cases = {
+            "Adds a retry \u2014 for uploads.\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "dash",
+            "Adds a retry.\n\n## Why\n\nbecause\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "outside Agent notes",
+            "Adds a retry.\n\n" + NOTES: "exactly one Agent notes block",
+            "Adds a retry.\n\n" + ("<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n") * 2: "exactly one Agent notes block",
+            "Adds a retry.\n\n| A | B |\n| - | - |\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "Before | After",
+            "## Summary\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "line 1",
+            "Adds a retry.\n\n<details><summary>Agent notes</summary>\n\nWhy.\n\n</details>\n": "merge-risk",
+        }
+        for body, needle in cases.items():
+            r = self.check(body)
+            self.assertEqual(r.returncode, 1, body)
+            self.assertIn(needle, r.stdout, body)
+
+
+class PrAssets(unittest.TestCase):
+    def test_screenshots_land_on_pr_assets_without_touching_the_checkout(self):
+        origin = tempfile.mkdtemp()
+        sh(origin, "git", "init", "-q", "--bare", "-b", "main")
+        d = repo({"README.md": "x\n"})
+        sh(d, "git", "remote", "add", "origin", "https://github.com/acme/widgets.git")
+        sh(d, "git", "config", "remote.origin.pushurl", origin)
+        sh(d, "git", "config", "remote.origin.url", origin)
+        head = sh(d, "git", "rev-parse", "HEAD").stdout.strip()
+        shots = tempfile.mkdtemp()
+        for n in ("before-home.png", "after-home.png"):
+            Path(shots, n).write_bytes(b"\x89PNG fake " + n.encode())
+        r = sh(d, "sh", str(PR_ASSETS), head, f"{shots}/before-home.png", f"{shots}/after-home.png", check=False)
+        self.assertEqual(r.returncode, 2, "a non-GitHub origin is refused")
+        sh(d, "git", "config", "remote.origin.url", "https://github.com/acme/widgets.git")
+        r = sh(d, "sh", str(PR_ASSETS), head, f"{shots}/before-home.png", f"{shots}/after-home.png", check=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        commit = sh(d, "git", "rev-parse", "pr-assets").stdout.strip()
+        self.assertIn(f"https://github.com/acme/widgets/blob/{commit}/{head}/after-home.png?raw=true", r.stdout)
+        self.assertIn("push: git push origin pr-assets", r.stdout)
+        self.assertEqual(sh(d, "git", "ls-tree", "-r", "--name-only", "pr-assets").stdout.split(), [f"{head}/after-home.png", f"{head}/before-home.png"])
+        self.assertEqual(sh(d, "git", "rev-parse", "HEAD").stdout.strip(), head, "HEAD did not move")
+        self.assertEqual(sh(d, "git", "status", "--porcelain").stdout, "", "index and working tree untouched")
+        self.assertEqual(sh(d, "git", "branch", "--show-current").stdout.strip(), "main")
+        r2 = sh(d, "sh", str(PR_ASSETS), "def456", f"{shots}/after-home.png", check=False)
+        self.assertEqual(sh(d, "git", "rev-parse", "pr-assets^").stdout.strip(), commit, "a second upload builds on the first")
+        self.assertIn(f"{head}/before-home.png", sh(d, "git", "ls-tree", "-r", "--name-only", "pr-assets").stdout)
 
 
 if __name__ == "__main__":

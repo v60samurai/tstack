@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Assembles and checks a PR body in file-pr's layout, top to bottom:
+
+  1. the one-line summary (Harshit's, or the agent's marked "(agent draft)")
+  2. a Before | After table, only for a change visible in the UI
+  3. a "Prototype:" preview link, only when the repository has preview deploys
+  4. one <details><summary>Agent notes</summary> block holding everything else
+
+  pr-body assemble --summary TEXT --notes FILE [--table FILE] [--preview URL] [--agent-draft]
+  pr-body check BODY_FILE [--title TEXT]      exit 1 and one line per problem when the body breaks the layout
+"""
+import argparse
+import re
+import sys
+
+NOTES_OPEN = "<details><summary>Agent notes</summary>"
+DRAFT = "(agent draft)"
+DASHES = ("—", "–")
+
+
+def assemble(summary, notes, table=None, preview=None, agent_draft=False):
+    summary = " ".join(summary.split())
+    if agent_draft and not summary.endswith(DRAFT):
+        summary = f"{summary} {DRAFT}"
+    parts = [summary]
+    if table and table.strip():
+        parts.append(table.strip())
+    if preview:
+        parts.append(f"Prototype: {preview}")
+    parts.append(f"{NOTES_OPEN}\n\n{notes.strip()}\n\n</details>")
+    return "\n\n".join(parts) + "\n"
+
+
+def problems(body, title=None):
+    out = []
+    lines = body.split("\n")
+    first = lines[0].strip() if lines else ""
+    if not first or first.startswith(("#", "<", "|", "!", "-", "*")):
+        out.append("line 1 must be the one-line summary in plain text")
+    for name, text in (("title", title), ("summary", first)):
+        if text and any(d in text for d in DASHES):
+            out.append(f"the {name} has an em or en dash")
+    if title is not None and (title.endswith(DRAFT) != first.endswith(DRAFT)):
+        out.append(f'mark both the title and the summary "{DRAFT}", or neither')
+    opens = body.count(NOTES_OPEN)
+    if opens != 1:
+        out.append(f"there must be exactly one Agent notes block, found {opens}")
+        return out
+    head, notes = body.split(NOTES_OPEN, 1)
+    if not body.rstrip().endswith("</details>"):
+        out.append("the Agent notes block must close the body")
+    for block in [b.strip() for b in head.split("\n\n")[1:] if b.strip()]:
+        if block.startswith("|"):
+            if not re.match(r"^\|\s*Before\s*\|\s*After\s*\|", block):
+                out.append("the table must have exactly the columns Before | After")
+        elif not re.fullmatch(r"Prototype: https?://\S+", block):
+            out.append(f"outside Agent notes only the summary, the table and the Prototype line may appear: {block.splitlines()[0][:60]}")
+    if "Merge risk:" not in notes:
+        out.append("the Agent notes block has no merge-risk block")
+    if "## Verification" not in notes:
+        out.append("the Agent notes block has no verdict.mjs body output")
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("assemble")
+    a.add_argument("--summary", required=True)
+    a.add_argument("--notes", required=True)
+    a.add_argument("--table")
+    a.add_argument("--preview")
+    a.add_argument("--agent-draft", action="store_true")
+    c = sub.add_parser("check")
+    c.add_argument("body")
+    c.add_argument("--title")
+    args = ap.parse_args()
+    if args.cmd == "assemble":
+        notes = open(args.notes).read()
+        table = open(args.table).read() if args.table else None
+        body = assemble(args.summary, notes, table, args.preview, args.agent_draft)
+        found = problems(body)
+        if found:
+            print("\n".join(f"pr-body: {p}" for p in found), file=sys.stderr)
+            return 1
+        sys.stdout.write(body)
+        return 0
+    found = problems(open(args.body).read(), args.title)
+    print("\n".join(found) or "ok: the body follows the layout")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

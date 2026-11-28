@@ -1,0 +1,30 @@
+#!/bin/sh
+# Commits screenshots to the repository's pr-assets branch, without touching HEAD, the index or the working tree, and
+# prints the image URLs and the push command. It never pushes: the push goes through the outward guard like any other.
+#   pr-assets <head-sha> <file>...    run from the repository; files land at <head-sha>/<file name>
+# The URLs are github.com/<owner>/<repo>/blob/<commit>/<path>?raw=true. GitHub serves them to anyone signed in with
+# access to the repository, so they render inside a private repository's PR.
+set -eu
+[ $# -ge 2 ] || { echo "pr-assets: <head-sha> <file>..." >&2; exit 2; }
+sha=$1; shift
+url=$(git remote get-url origin)
+case $url in *github.com[:/]*/*) ;; *) echo "pr-assets: origin is not a GitHub repository ($url)" >&2; exit 2 ;; esac
+slug=$(printf '%s' "$url" | sed -E 's#(\.git)?$##; s#^.*github\.com[:/]##')
+git fetch -q origin pr-assets 2>/dev/null || true
+remote=$(git rev-parse -q --verify refs/remotes/origin/pr-assets || true)
+local=$(git rev-parse -q --verify refs/heads/pr-assets || true)
+# Build on the local branch when it already holds the remote one, so an unpushed upload is never dropped.
+if [ -n "$local" ] && { [ -z "$remote" ] || git merge-base --is-ancestor "$remote" "$local"; }; then parent=$local; else parent=$remote; fi
+index=$(mktemp); trap 'rm -f "$index"' EXIT
+export GIT_INDEX_FILE="$index"
+if [ -n "$parent" ]; then git read-tree "$parent"; else git read-tree --empty; fi
+for f in "$@"; do
+  [ -f "$f" ] || { echo "pr-assets: no file $f" >&2; exit 2; }
+  git update-index --add --cacheinfo "100644,$(git hash-object -w "$f"),$sha/$(basename "$f")"
+done
+tree=$(git write-tree)
+unset GIT_INDEX_FILE
+commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m "pr-assets: screenshots for $sha")
+git update-ref refs/heads/pr-assets "$commit"
+for f in "$@"; do echo "https://github.com/$slug/blob/$commit/$sha/$(basename "$f")?raw=true"; done
+echo "push: git push origin pr-assets"
