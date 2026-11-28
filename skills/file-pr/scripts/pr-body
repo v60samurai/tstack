@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Assembles and checks a PR body in file-pr's layout, top to bottom:
+"""Builds a PR body in file-pr's layout, and checks a body is exactly what it builds. Top to bottom:
 
   1. the one-line summary (Harshit's, or the agent's marked "(agent draft)")
-  2. a Before | After table, only for a change visible in the UI
-  3. a "Prototype:" preview link, only when the repository has preview deploys
-  4. one <details><summary>Agent notes</summary> block holding everything else
+  2. a Before | After table, built from --row, only for a change visible in the UI
+  3. "Prototype: <url>", only when --preview gives one
+  4. one <details><summary>Agent notes</summary> block holding the notes file
 
-  pr-body assemble --summary TEXT --notes FILE [--table FILE] [--preview URL] [--agent-draft]
-  pr-body check BODY_FILE [--title TEXT]      exit 1 and one line per problem when the body breaks the layout
+  pr-body assemble --summary TEXT --notes FILE [--row "label|before-url|after-url"]... [--preview URL] [--agent-draft]
+  pr-body check BODY_FILE     exit 1 unless the body is exactly what assemble builds and its notes' <details> tags balance
+
+Write \\| for a | inside a --row label.
 """
 import argparse
 import re
@@ -15,68 +17,98 @@ import sys
 
 NOTES_OPEN = "<details><summary>Agent notes</summary>"
 DRAFT = "(agent draft)"
-DASHES = ("—", "–")
+HEADER = "| Before | After |\n| --- | --- |"
+URL = re.compile(r"[^\s<>]+")
+TAG = re.compile(r"<(/?)details\b[^>]*>", re.I)
+CODE = re.compile(r"^ {0,3}(`{3,}|~{3,}).*?^ {0,3}\1[`~]*[ \t]*$|`[^`\n]+`", re.M | re.S)
 
 
-def assemble(summary, notes, table=None, preview=None, agent_draft=False):
-    summary = " ".join(summary.split())
+class Refused(Exception):
+    pass
+
+
+def details_problem(notes):
+    """GitHub ignores tags inside code, so strip code first. An early </details> closes the Agent notes block."""
+    # shortcut: inline code spans of two or more backticks are not stripped, upgrade if notes ever use them.
+    depth = 0
+    for m in TAG.finditer(CODE.sub("", notes)):
+        depth += -1 if m.group(1) else 1
+        if depth < 0:
+            return "the notes close a <details> they never opened, which ends the Agent notes block early"
+    return f"the notes leave {depth} <details> open" if depth else None
+
+
+def row(spec):
+    parts = [p.replace("\\|", "|").strip() for p in re.split(r"(?<!\\)\|", spec)]
+    if len(parts) != 3 or not all(parts):
+        raise Refused(f'--row takes "label|before-url|after-url", got {spec!r}')
+    label, before, after = parts
+    for url in (before, after):
+        if not URL.fullmatch(url):
+            raise Refused(f"--row image URL has a space or angle bracket: {url!r}")
+    return label, before, after
+
+
+def cell(label, side, url):
+    text = label.replace("&", "&amp;").replace("<", "&lt;").replace("|", "\\|")
+    return f"**{text}**<br>![{text}, {side.lower()}](<{url}>)"
+
+
+def assemble(summary, notes, rows=(), preview=None, agent_draft=False):
+    if "\n" in summary.strip() or not summary.strip():
+        raise Refused("--summary must be one line")
+    summary = summary.strip()
+    if any(d in summary for d in ("—", "–")):
+        raise Refused("--summary has an em or en dash")
+    if re.match(r"[#<|>!*+-]|\d+[.)] ", summary):
+        raise Refused("--summary starts like a markdown block, not a sentence")
     if agent_draft and not summary.endswith(DRAFT):
         summary = f"{summary} {DRAFT}"
+    if preview is not None and not re.fullmatch(r"https?://[^\s<>]+", preview):
+        raise Refused(f"--preview must be one http(s) URL: {preview!r}")
+    notes = notes.strip()
+    problem = details_problem(notes)
+    if problem:
+        raise Refused(problem)
     parts = [summary]
-    if table and table.strip():
-        parts.append(table.strip())
+    if rows:
+        parts.append("\n".join([HEADER] + [f"| {cell(l, 'Before', b)} | {cell(l, 'After', a)} |" for l, b, a in rows]))
     if preview:
         parts.append(f"Prototype: {preview}")
-    parts.append(f"{NOTES_OPEN}\n\n{notes.strip()}\n\n</details>")
+    parts.append(f"{NOTES_OPEN}\n\n{notes}\n\n</details>")
     return "\n\n".join(parts) + "\n"
 
 
-def problems(body, title=None):
-    out = []
-    lines = body.split("\n")
-    first = lines[0].strip() if lines else ""
-    if not first or first.startswith(("#", "<", "|", "!", "-", "*")):
-        out.append("line 1 must be the one-line summary in plain text")
-    for name, text in (("title", title), ("summary", first)):
-        if text and any(d in text for d in DASHES):
-            out.append(f"the {name} has an em or en dash")
-    if title is not None and (title.endswith(DRAFT) != first.endswith(DRAFT)):
-        out.append(f'mark both the title and the summary "{DRAFT}", or neither')
-    opens = body.count(NOTES_OPEN)
-    if opens != 1:
-        out.append(f"there must be exactly one Agent notes block, found {opens}")
-        return out
-    head, notes = body.split(NOTES_OPEN, 1)
-    if not body.rstrip().endswith("</details>"):
-        out.append("the Agent notes block must close the body")
-    rest = head.split("\n")[1:]
-    if rest and rest[0].strip():
-        out.append("the summary must be one line, followed by a blank line")
-    rows, prototypes = [], 0
-    for line in [line.strip() for line in rest if line.strip()]:
-        if line.startswith("|"):
-            if prototypes:
-                out.append("the table goes above the Prototype line")
-            rows.append(line)
-        elif re.fullmatch(r"Prototype: https?://\S+", line):
-            prototypes += 1
-        else:
-            out.append(f"outside Agent notes only the summary, the table and the Prototype line may appear: {line[:60]}")
-    if prototypes > 1:
-        out.append("there can be only one Prototype line")
-    if rows:
-        cells = lambda row: [c.strip() for c in row.strip("|").split("|")]
-        if cells(rows[0]) != ["Before", "After"]:
-            out.append("the table header must be exactly | Before | After |")
-        if any(len(cells(row)) != 2 for row in rows):
-            out.append("every table row must have exactly two cells, Before and After")
-    if not notes.startswith("\n\n"):
-        out.append("leave a blank line after the Agent notes summary, or GitHub shows its markdown as plain text")
-    if "Merge risk:" not in notes:
-        out.append("the Agent notes block has no merge-risk block")
-    if "## Verification" not in notes:
-        out.append("the Agent notes block has no verdict.mjs body output")
-    return out
+CELL = r"\*\*(.+?)\*\*<br>!\[.*?, (before|after)\]\(<([^\s<>]+)>\)"
+ROW = re.compile(rf"\| {CELL} \| {CELL} \|")
+
+
+def parse(body):
+    """The inverse of assemble. Anything it cannot read back is not assemble's output."""
+    summary, sep, rest = body.partition("\n\n")
+    rows, preview = [], None
+    if rest.startswith(HEADER + "\n"):
+        table, _, rest = rest.partition("\n\n")
+        for line in table.split("\n")[2:]:
+            m = ROW.fullmatch(line)
+            if not m or m.group(1) != m.group(4):
+                raise Refused(f"table row is not one assemble builds: {line[:70]}")
+            label = m.group(1).replace("\\|", "|").replace("&lt;", "<").replace("&amp;", "&")
+            rows.append((label, m.group(3), m.group(6)))
+    if rest.startswith("Prototype: "):
+        line, _, rest = rest.partition("\n\n")
+        preview = line[len("Prototype: "):]
+    if not (sep and rest.startswith(NOTES_OPEN + "\n\n") and rest.endswith("\n\n</details>\n")):
+        raise Refused("the body is not summary, table, Prototype line, then one Agent notes block that ends it")
+    notes = rest[len(NOTES_OPEN) + 2:-len("\n\n</details>\n")]
+    draft = summary.endswith(" " + DRAFT)
+    return dict(summary=summary[: -len(DRAFT) - 1] if draft else summary, notes=notes, rows=rows, preview=preview, agent_draft=draft)
+
+
+def check(body):
+    parts = parse(body)
+    if assemble(**parts) != body:
+        raise Refused("the body differs from what assemble builds from its own parts; rebuild it with assemble")
 
 
 def main():
@@ -85,26 +117,23 @@ def main():
     a = sub.add_parser("assemble")
     a.add_argument("--summary", required=True)
     a.add_argument("--notes", required=True)
-    a.add_argument("--table")
+    a.add_argument("--row", action="append", default=[])
     a.add_argument("--preview")
     a.add_argument("--agent-draft", action="store_true")
     c = sub.add_parser("check")
     c.add_argument("body")
-    c.add_argument("--title")
     args = ap.parse_args()
-    if args.cmd == "assemble":
-        notes = open(args.notes).read()
-        table = open(args.table).read() if args.table else None
-        body = assemble(args.summary, notes, table, args.preview, args.agent_draft)
-        found = problems(body)
-        if found:
-            print("\n".join(f"pr-body: {p}" for p in found), file=sys.stderr)
-            return 1
-        sys.stdout.write(body)
-        return 0
-    found = problems(open(args.body).read(), args.title)
-    print("\n".join(found) or "ok: the body follows the layout")
-    return 1 if found else 0
+    try:
+        if args.cmd == "assemble":
+            rows = [row(r) for r in args.row]
+            sys.stdout.write(assemble(args.summary, open(args.notes).read(), rows, args.preview, args.agent_draft))
+        else:
+            check(open(args.body).read())
+            print("ok: the body is exactly what assemble builds")
+    except Refused as e:
+        print(f"pr-body: {e}", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

@@ -148,13 +148,13 @@ class ConflictCheck(unittest.TestCase):
         self.assertIn("resolved", r.stdout)
 
 
-NOTES = "**Merge risk: low**\n\n**Alignment:** good\n\nWhy it changed.\n\n## Verification\n\nVerified commit: `abc`\n"
-TABLE = "| Before | After |\n| --- | --- |\n| ![before](https://x/b.png) | ![after](https://x/a.png) |"
+NOTES = "**Merge risk: low**\n\n**Alignment:** good\n\nWhy it changed.\n\n## Verification\n\nVerified commit: `abc`\n\n<details><summary>Evidence</summary>\n\nran it\n\n</details>\n"
+HOME_ROW = "Home|https://x.test/b.png|https://x.test/a.png"
 
 
 class PrBody(unittest.TestCase):
-    def run_body(self, *args, stdin=None):
-        return subprocess.run([sys.executable, str(PR_BODY), *args], capture_output=True, text=True, input=stdin)
+    def run_body(self, *args):
+        return subprocess.run([sys.executable, str(PR_BODY), *args], capture_output=True, text=True)
 
     def write(self, text):
         f = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False)
@@ -162,57 +162,94 @@ class PrBody(unittest.TestCase):
         f.close()
         return f.name
 
-    def check(self, body, title=None):
-        return self.run_body("check", self.write(body), *(["--title", title] if title else []))
+    def assemble(self, *args, summary="Adds a greeting.", notes=NOTES):
+        return self.run_body("assemble", "--summary", summary, "--notes", self.write(notes), *args)
 
-    def test_assemble_puts_summary_table_prototype_then_one_notes_block(self):
-        r = self.run_body("assemble", "--summary", "Briefs home shows the SP count.", "--notes", self.write(NOTES),
-                          "--table", self.write(TABLE), "--preview", "https://pr-12.example.app")
+    def check(self, body):
+        return self.run_body("check", self.write(body))
+
+    def good(self, *args):
+        r = self.assemble(*args)
         self.assertEqual(r.returncode, 0, r.stderr)
-        body = r.stdout
-        order = [body.index(x) for x in ("Briefs home shows", "| Before | After |", "Prototype: https://pr-12.example.app", "<details><summary>Agent notes</summary>", "Merge risk:", "## Verification", "</details>")]
+        return r.stdout
+
+    def test_assemble_orders_summary_table_prototype_notes_and_check_accepts_it(self):
+        body = self.good("--row", HOME_ROW, "--row", "Brief|https://x.test/b2.png|https://x.test/a2.png", "--preview", "https://pr-12.example.app")
+        order = [body.index(x) for x in ("Adds a greeting.", "| Before | After |", "**Home**", "**Brief**", "Prototype: https://pr-12.example.app", "<details><summary>Agent notes</summary>", "Merge risk:", "## Verification", "ran it")]
         self.assertEqual(order, sorted(order), body)
-        self.assertEqual(self.check(body).returncode, 0, self.check(body).stdout)
+        self.assertTrue(body.endswith("ran it\n\n</details>\n\n</details>\n"), body[-60:])
+        self.assertEqual(self.check(body).returncode, 0, self.check(body).stderr)
 
-    def test_assemble_refuses_a_table_with_a_third_column(self):
-        r = self.run_body("assemble", "--summary", "Adds a greeting.", "--notes", self.write(NOTES),
-                          "--table", self.write("| Before | After | Extra |\n| --- | --- | --- |\n| a | b | c |"))
-        self.assertEqual(r.returncode, 1, r.stdout)
-        self.assertIn("exactly two cells", r.stderr)
+    def test_no_rows_and_no_preview_leave_only_the_summary_and_the_notes(self):
+        body = self.good()
+        self.assertTrue(body.startswith("Adds a greeting.\n\n<details><summary>Agent notes</summary>\n\n"), body)
+        self.assertNotIn("Prototype", body)
+        self.assertNotIn("| Before", body)
+        self.assertEqual(self.check(body).returncode, 0)
 
-    def test_no_ui_and_no_preview_leave_only_the_summary_and_the_notes(self):
-        r = self.run_body("assemble", "--summary", "Retries the flaky upload.", "--notes", self.write(NOTES))
-        self.assertTrue(r.stdout.startswith("Retries the flaky upload.\n\n<details><summary>Agent notes</summary>"), r.stdout)
-        self.assertNotIn("Prototype", r.stdout)
-        self.assertNotIn("| Before", r.stdout)
+    def test_agent_draft_marks_the_summary_and_survives_check(self):
+        body = self.good("--agent-draft")
+        self.assertTrue(body.startswith("Adds a greeting. (agent draft)\n\n"), body)
+        self.assertEqual(self.check(body).returncode, 0)
 
-    def test_an_agent_draft_marks_the_summary_and_must_mark_the_title(self):
-        body = self.run_body("assemble", "--summary", "Adds a retry.", "--notes", self.write(NOTES), "--agent-draft").stdout
-        self.assertTrue(body.startswith("Adds a retry. (agent draft)"), body)
-        self.assertEqual(self.check(body, "fix: retry uploads (agent draft)").returncode, 0)
-        r = self.check(body, "fix: retry uploads")
+    # Round 1: text glued under the summary line.
+    def test_text_under_the_summary_line_is_refused(self):
+        r = self.assemble(summary="Adds a greeting.\n## Why\nOutside the block.")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("(agent draft)", r.stdout)
+        self.assertIn("one line", r.stderr)
+        body = self.good()
+        self.assertEqual(self.check(body.replace("Adds a greeting.\n", "Adds a greeting.\n## Why\nOutside the block.\n", 1)).returncode, 1)
 
-    def test_check_refuses_dashes_extra_sections_and_a_missing_or_second_notes_block(self):
-        cases = {
-            "Adds a retry \u2014 for uploads.\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "dash",
-            "Adds a retry.\n\n## Why\n\nbecause\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "outside Agent notes",
-            "Adds a retry.\n\n" + NOTES: "exactly one Agent notes block",
-            "Adds a retry.\n\n" + ("<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n") * 2: "exactly one Agent notes block",
-            "Adds a retry.\n\n| A | B |\n| - | - |\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "Before | After",
-            "## Summary\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "line 1",
-            "Adds a retry.\n\n<details><summary>Agent notes</summary>\n\nWhy.\n\n</details>\n": "merge-risk",
-            "Adds a retry.\n\nPrototype: https://pr-1.example.app\n\n" + TABLE + "\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "the table goes above the Prototype line",
-            "Adds a retry.\n\nPrototype: https://a.example.app\n\nPrototype: https://b.example.app\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "only one Prototype line",
-            "Adds a retry.\n\n<details><summary>Agent notes</summary>\n" + NOTES + "\n</details>\n": "blank line after the Agent notes summary",
-            "Adds a retry.\n## Why\nOutside the block.\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "one line",
-            "Adds a retry.\n\n| Before | After | Extra |\n| --- | --- | --- |\n| a | b | c |\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "Before | After",
-        }
-        for body, needle in cases.items():
-            r = self.check(body)
-            self.assertEqual(r.returncode, 1, body)
-            self.assertIn(needle, r.stdout, body)
+    # Round 1: a third column.
+    def test_a_third_column_is_refused(self):
+        r = self.assemble("--row", "Home|https://x.test/b.png|https://x.test/a.png|https://x.test/extra.png")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("label|before-url|after-url", r.stderr)
+        body = self.good("--row", HOME_ROW)
+        three = body.replace("| Before | After |\n| --- | --- |", "| Before | After | Extra |\n| --- | --- | --- |").replace(".png>) |\n", ".png>) | extra |\n")
+        self.assertNotEqual(three, body)
+        self.assertEqual(self.check(three).returncode, 1)
+
+    # Round 2: the Prototype line above the table.
+    def test_prototype_above_the_table_is_refused(self):
+        body = self.good("--row", HOME_ROW, "--preview", "https://pr-1.example.app")
+        head, _, notes = body.partition("<details>")
+        summary, table, proto, _ = head.split("\n\n")
+        swapped = "\n\n".join([summary, proto, table, "<details>" + notes])
+        self.assertEqual(self.check(swapped).returncode, 1)
+
+    # Round 3: malformed tables, with no separator row or a blank line inside.
+    def test_malformed_tables_are_refused(self):
+        body = self.good("--row", HOME_ROW)
+        for bad in (body.replace("| --- | --- |\n", ""), body.replace("| Before | After |\n", "| Before | After |\n\n"), body.replace("| Before | After |\n| --- | --- |\n", "")):
+            self.assertNotEqual(bad, body)
+            self.assertEqual(self.check(bad).returncode, 1, bad[:200])
+        self.assertEqual(self.assemble("--row", "Home|https://x.test/b.png").returncode, 1, "two parts")
+        self.assertEqual(self.assemble("--row", "Home|https://x.test/b c.png|https://x.test/a.png").returncode, 1, "a space in a URL")
+
+    # Round 3: an early </details> that ends the Agent notes block.
+    def test_an_early_closing_details_tag_is_refused(self):
+        early = "**Merge risk: low**\n\n</details>\n\n## Why\n\nexposed\n\n## Verification\n"
+        r = self.assemble(notes=early)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("close a <details>", r.stderr)
+        self.assertIn("open", self.assemble(notes=NOTES + "\n<details><summary>x</summary>\n").stderr)
+        good = self.good()
+        self.assertEqual(self.check(good.replace("Why it changed.", "</details>\n\nWhy it changed.")).returncode, 1)
+        self.assertEqual(self.check(good + "trailing text\n").returncode, 1)
+        fenced = self.assemble(notes=NOTES + "\n```html\n</details>\n```\n\nInline `</details>` too.\n")
+        self.assertEqual(fenced.returncode, 0, "a tag inside code is text, which GitHub does not render")
+
+    # Round 3: an escaped | inside a cell is valid.
+    def test_an_escaped_pipe_in_a_label_renders_in_one_cell_and_passes_check(self):
+        body = self.good("--row", "Signed in \\| dark|https://x.test/b.png|https://x.test/a.png")
+        self.assertIn("| **Signed in \\| dark**<br>![Signed in \\| dark, before](<https://x.test/b.png>) | **Signed in \\| dark**<br>", body)
+        self.assertEqual(self.check(body).returncode, 0, self.check(body).stderr)
+
+    def test_summary_rules(self):
+        for bad in ("Adds a retry \u2014 for uploads.", "## Summary", "- adds a retry", ""):
+            self.assertEqual(self.assemble(summary=bad).returncode, 1, bad)
+        self.assertEqual(self.assemble("--preview", "not a url").returncode, 1)
 
 
 class PrAssets(unittest.TestCase):

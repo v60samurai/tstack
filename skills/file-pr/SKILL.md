@@ -41,8 +41,9 @@ outside the Agent notes block.
    your checkout and prints one `github.com/<owner>/<repo>/blob/<commit>/<path>?raw=true`
    URL per file. GitHub serves those to anyone signed in with access to the
    repository, so they render in a private repository's PR. Push that branch
-   with the command it prints, through the outward guard like any push. Skip
-   the table entirely when nothing visible changed.
+   with the command it prints, through the outward guard like any push. Pass
+   each screen to `pr-body` as `--row "<label>|<before-url>|<after-url>"`.
+   Skip the table entirely when nothing visible changed.
 3. **Prototype link, only with preview deploys.** If the repository deploys
    previews, link the one for this commit as `Prototype: <url>`. Find it with
    `gh api repos/<owner>/<repo>/deployments?sha=<head-sha>` and the
@@ -57,9 +58,12 @@ outside the Agent notes block.
    template has required sections, answer them inside this block, unless the
    template says they must sit at the top level.
 
-Build it with `scripts/pr-body assemble --summary "<line>" --notes <file>
-[--table <file>] [--preview <url>] [--agent-draft]`, and before filing run
-`scripts/pr-body check <body> --title "<title>"`. Fix every line it prints.
+Build the body only with `scripts/pr-body assemble --summary "<line>" --notes
+<file> [--row "<label>|<before-url>|<after-url>"]... [--preview <url>]
+[--agent-draft]`. It builds the table and the Prototype line itself and
+refuses a summary that is not one line or notes whose `<details>` tags do not
+balance. Never edit its output. Before filing, `scripts/pr-body check <body>`
+confirms the body is still exactly what assemble builds.
 
 End the Agent notes block with the public model name and harness that made
 the changes, for example `Created with <model> in <harness>.` Include subagent
