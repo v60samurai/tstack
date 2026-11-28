@@ -49,12 +49,19 @@ def problems(body, title=None):
     head, notes = body.split(NOTES_OPEN, 1)
     if not body.rstrip().endswith("</details>"):
         out.append("the Agent notes block must close the body")
-    for block in [b.strip() for b in head.split("\n\n")[1:] if b.strip()]:
-        if block.startswith("|"):
-            if not re.match(r"^\|\s*Before\s*\|\s*After\s*\|", block):
-                out.append("the table must have exactly the columns Before | After")
-        elif not re.fullmatch(r"Prototype: https?://\S+", block):
-            out.append(f"outside Agent notes only the summary, the table and the Prototype line may appear: {block.splitlines()[0][:60]}")
+    rest = head.split("\n")[1:]
+    if rest and rest[0].strip():
+        out.append("the summary must be one line, followed by a blank line")
+    rows = [line.strip() for line in rest if line.strip().startswith("|")]
+    for line in [line.strip() for line in rest if line.strip() and not line.strip().startswith("|")]:
+        if not re.fullmatch(r"Prototype: https?://\S+", line):
+            out.append(f"outside Agent notes only the summary, the table and the Prototype line may appear: {line[:60]}")
+    if rows:
+        cells = lambda row: [c.strip() for c in row.strip("|").split("|")]
+        if cells(rows[0]) != ["Before", "After"]:
+            out.append("the table header must be exactly | Before | After |")
+        if any(len(cells(row)) != 2 for row in rows):
+            out.append("every table row must have exactly two cells, Before and After")
     if "Merge risk:" not in notes:
         out.append("the Agent notes block has no merge-risk block")
     if "## Verification" not in notes:

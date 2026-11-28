@@ -174,6 +174,12 @@ class PrBody(unittest.TestCase):
         self.assertEqual(order, sorted(order), body)
         self.assertEqual(self.check(body).returncode, 0, self.check(body).stdout)
 
+    def test_assemble_refuses_a_table_with_a_third_column(self):
+        r = self.run_body("assemble", "--summary", "Adds a greeting.", "--notes", self.write(NOTES),
+                          "--table", self.write("| Before | After | Extra |\n| --- | --- | --- |\n| a | b | c |"))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("exactly two cells", r.stderr)
+
     def test_no_ui_and_no_preview_leave_only_the_summary_and_the_notes(self):
         r = self.run_body("assemble", "--summary", "Retries the flaky upload.", "--notes", self.write(NOTES))
         self.assertTrue(r.stdout.startswith("Retries the flaky upload.\n\n<details><summary>Agent notes</summary>"), r.stdout)
@@ -197,6 +203,8 @@ class PrBody(unittest.TestCase):
             "Adds a retry.\n\n| A | B |\n| - | - |\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "Before | After",
             "## Summary\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "line 1",
             "Adds a retry.\n\n<details><summary>Agent notes</summary>\n\nWhy.\n\n</details>\n": "merge-risk",
+            "Adds a retry.\n## Why\nOutside the block.\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "one line",
+            "Adds a retry.\n\n| Before | After | Extra |\n| --- | --- | --- |\n| a | b | c |\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "Before | After",
         }
         for body, needle in cases.items():
             r = self.check(body)
