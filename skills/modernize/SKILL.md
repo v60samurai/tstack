@@ -90,7 +90,7 @@ For a `MODERNIZE` disposition:
 5. Run the repository's focused checks for the touched area. Distinguish real
    failures from pre-existing or infrastructure failures. The merge commit is
    a new head with no verdict, so before the PR is called ready, run
-   full-send's steps 2 and 3 on it.
+   full-send's steps 2 and 4 on it.
 6. Push normally. If the push is rejected because the remote moved, fetch and
    reassess rather than overwriting new work.
 

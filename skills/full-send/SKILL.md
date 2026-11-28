@@ -16,8 +16,7 @@ assume full autonomy. If they did, everything below applies.
 The user grants you permission to:
 
 - Merge the PR once the merge gate passes.
-- Push the PR's own branch. Never force-push any branch. A hook refuses every
-  force push.
+- Push the PR's own branch. Never force-push any branch.
 - Use the test methods that Proof needs, without asking first.
 
 ## Testing permission
@@ -48,54 +47,46 @@ one appears.
    that could. If you are on the default branch, create a branch first.
    Bring the branch up to date by merging the latest default branch in
    (`git merge origin/<base>`), never by rebasing. Commit.
-2. **Prove it with runs.** On a clean tree at the exact HEAD, run
-   `node ~/dotfiles/machine/verdict/verdict.mjs checks`. With no arguments it
-   runs the repo's lint, typecheck, build and test scripts. To run other
-   commands, pass them as `-- '<cmd>' ...`. If the branch has a `fix:` commit,
-   also run `verdict.mjs regression -- '<command that runs the new test>'`. It
-   proves the new test fails on the base and passes on HEAD. See "Proof".
-3. **Verify like a user.** A second agent that did not write the code runs
-   the repo's `verify-<app>` skill (under `.cursor/skills/`, `.claude/skills/`
-   or `.agents/skills/`) against HEAD, through
-   `~/dotfiles/machine/verdict/verify.sh`. When Claude wrote the code, run
-   `verify.sh codex <repo> verify-<app> "<what the change promises>"`: a
-   separate `codex exec` on the ChatGPT ai-dev account with `gpt-6.2-sol` at
-   high reasoning effort. When Codex wrote the code, run `verify.sh claude
-   <repo> verify-<app> "<what the change promises>"`: a separate `claude -p`
-   session. Run it from your own shell. If you run `verify.sh codex` in the
-   background, run `verify.sh codex <repo> --stamp` in the foreground once it
-   finishes, so your session's hook can stamp the record. The verifier reads the skill by path,
-   drives the change the way a user would, writes `evidence.md` (the full HEAD
-   SHA, each command, its output and the screenshot paths) and runs
-   `verdict.mjs record --verdict PASS|ISSUES|BLOCKED`. You never run
-   `record`. A hook stamps the record with the verifier's identity, and the
-   gate rejects a record from an agent that committed or edited the change.
-   If the repo has no verify skill, create one with
-   `/create-verification-skill` first, in its own PR. When the change alters
-   a user flow, run `/maintain-verification-skill`. Where a bug is costly
-   (money, auth, data loss, concurrency, state machines), also use
-   `/create-formal-verification-skill`, and keep it current with
-   `/maintain-formal-verification-skill`.
-4. **Fix and re-verify.** Only findings backed by a run count: a failing
+2. **Verify it yourself, inline.** Load the repo's `verify-<app>` skill
+   (under `.cursor/skills/`, `.claude/skills/` or `.agents/skills/`) and drive
+   the real app the way a user would on the matching surface: launch, doctor,
+   drive the features the change touches, keep the evidence, clean up, as
+   pstack's `playbooks/feature.md` step 5 says. "Inconclusive" or the wrong
+   surface is not a pass. Run the repo's own checks on what the change
+   reaches. A fix also gets one focused test that fails before the fix and
+   passes after; run it both ways. See "Proof". If the repo has no verify
+   skill, create one with `/create-verification-skill` first, in its own PR.
+   Where a bug is costly (money, auth, data loss, concurrency, state
+   machines), also use `/create-formal-verification-skill`, and keep it
+   current with `/maintain-formal-verification-skill`.
+3. **File a draft PR** with the `file-pr` skill. The body follows file-pr's
+   layout: your title and summary line, a Before | After table for a visible
+   change, a preview link when the repository deploys previews, and the rest
+   in one Agent notes block, with your step 2 evidence.
+4. **Get the non-author verdict.** One agent that did not write the code runs
+   the PR the way a user would and posts `PASS`, `PASS+NOTES` or `FAIL` on it,
+   through `~/dotfiles/machine/verdict/verify.sh` (pstack's
+   `playbooks/shipping.md` step 1). When Claude wrote the code, run
+   `verify.sh codex <repo> <pr> "<what the change promises>"`: a separate
+   `codex exec` on the ChatGPT ai-dev account with `gpt-6.2-sol` at high
+   reasoning effort. When Codex wrote the code, run `verify.sh claude <repo>
+   <pr> "<what the change promises>"`: a separate `claude -p` session. It runs
+   in its own worktree with its own `RUN_ID`, port, data directory and browser
+   profile. Only that verdict counts: green CI and an approving bot are not
+   verdicts.
+5. **Fix and re-verify.** Only findings backed by a run count: a failing
    test, a repro script, or real command output. Reviews are optional, such
-   as `interrogate` on request, Codex, or review bots. Drop style, naming,
-   and hypothetical findings. Log nice-to-haves with `verdict.mjs followup
-   "<text>"` and never fix them in this PR. Each real finding gets a
-   regression test. Then run steps 2 and 3 again on the new commit. After
-   three verdicts on the branch that are not PASS, `verdict.mjs` refuses
-   more and the gate blocks. Stop and ask the user, with the evidence.
-   A spec mismatch the verifier proved (its `## Spec mismatches for Harshit`
-   section) is a question, not a finding to fix. Ask the user, mismatch by
-   mismatch, whether to fix the code or update the spec, and change nothing
-   until they answer.
-5. **File the PR** with the `file-pr` skill once the verdict for the head is
-   PASS. A hook refuses `gh pr create` until `verdict.mjs gate` passes for
-   the head. The body follows file-pr's layout: your title and summary
-   line, a Before | After table for a visible change, a preview link when the
-   repository deploys previews, and the rest in one Agent notes block.
+   as `interrogate` on request or review bots. Drop style, naming, and
+   hypothetical findings, and never fix nice-to-haves in this PR. Each real
+   finding gets a regression test that fails before the fix and passes after.
+   Then run steps 2 and 4 again on the new head. After two failed fix
+   attempts on the branch, stop and ask the user, with the evidence. A spec
+   mismatch the verifier proved is a question, not a finding to fix. Ask the
+   user, mismatch by mismatch, whether to fix the code or update the spec, and
+   change nothing until they answer.
 6. **Babysit the PR** with the `babysit-pr` skill. Fix real findings and CI
-   failures. A fix makes a new head with no verdict, so run steps 2 and 3
-   again on it before you call the PR ready or merge it.
+   failures. A fix makes a new head, so run steps 2 and 4 again on it before
+   you call the PR ready or merge it.
 7. **Merge** when the merge gate passes.
 8. **Report** in your final message: the PR link, the merge commit, your proof,
    and each decision you made for the user.
@@ -113,7 +104,7 @@ reproduction, a screenshot. Use the most direct proof the change allows:
 
 - Reproduce the original failure, apply the fix, then watch the same
   reproduction pass.
-- Run the checks that the repo's CI runs with `verdict.mjs checks` (step 2).
+- Run the checks that the repo's CI runs, on the files the change reaches.
 - Add one focused test that fails without the fix, when the behavior has none
   and the repo has a test setup.
 - For UI and runtime behavior, run the app and look at the change. Green mocked
@@ -128,7 +119,8 @@ Ask the user.
 Full confidence means all of these are true on the latest commit:
 
 - Your proof covers every change in the diff.
-- A PASS verdict exists for the current head (`verdict.mjs gate` passes).
+- The non-author verifier's comment on the PR says `PASS` or `PASS+NOTES`
+  for the current head commit.
 - Required checks are green.
 - Review bots have finished, and each finding is fixed or dismissed with a
   written reason.

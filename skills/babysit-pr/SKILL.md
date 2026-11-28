@@ -98,9 +98,8 @@ Screenshots and videos help as well, when you have a way to upload them.
 
 Keep the PR at the size the user's goal needs. Review loops tend to grow a
 PR one cheap-looking fix at a time. Fix real bugs in the intended case.
-Decline the rest with a written reason, and log each one with
-`node ~/dotfiles/machine/verdict/verdict.mjs followup "<text>"`:
-unneeded tests, guards for edge cases that do not matter, extra integration
+Decline the rest with a written reason, and list each one under the PR
+body's Followups: unneeded tests, guards for edge cases that do not matter, extra integration
 or compatibility, and small performance costs. Prefer the fix that deletes or
 narrows code.
 
@@ -121,12 +120,12 @@ If nothing has changed, stay quiet rather than posting filler comments. Stop
 when `pr-wait` exits 0, or in T3 Code when the merge gate passes on the latest
 head.
 
-Ready also needs a fresh PASS verdict for the head. Verdicts are keyed by
-commit, so every fix or merge of the base leaves the new head without one.
-Before you call the PR ready, run `verdict.mjs checks` on the new head, then
-have a fresh agent that did not write the code run the repo's `verify-<app>`
-skill and record the verdict (full-send steps 2 and 3). A hook refuses
-`gh pr ready` until `verdict.mjs gate` passes for the head.
+Ready also needs a non-author `PASS` or `PASS+NOTES` on the PR for its
+current head. A verdict covers one commit, so every fix or merge of the base
+leaves the new head without one. Before you call the PR ready, verify the new
+head inline with the repo's `verify-<app>` skill, then run the non-author
+verifier on the PR again (full-send steps 2 and 4). Harshit marks the PR
+ready and merges.
 
 Merge only when the user explicitly requested it; otherwise report that the PR
 is ready. Right before a merge, run `git fetch` and

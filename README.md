@@ -37,19 +37,20 @@ Some skills call others. Install the ones they need too:
 
 ## How a change is proven
 
-A change is proven by running it, not by agents reading it. `full-send` runs
-the repo's checks on the exact head with `verdict.mjs checks`. For a fix, it
-also proves the new test fails on the base with `verdict.mjs regression`. A
-fresh agent that did not write the code then runs the repo's `verify-<app>`
-skill like a user and records a PASS, ISSUES or BLOCKED verdict for that
-commit. A review finding counts only with a failing test, a repro script, or
-real command output. Every new commit needs a new verdict, and a branch stops
-after three verdicts that are not PASS. Branches are updated by merging the
-base in, never by rebasing or force-pushing.
+A change is proven by running it, not by agents reading it, the way pstack
+does it. After writing the code, the lead agent loads the repo's
+`verify-<app>` skill and drives the real app itself. A fix also gets a test
+that fails before it and passes after. `file-pr` then opens a draft PR, and
+one agent that did not write the code runs the PR the way a user would, in
+its own worktree, and posts `PASS`, `PASS+NOTES` or `FAIL` on it. Only that
+verdict counts. A review finding counts only with a failing test, a repro
+script, or real command output. A branch stops after two failed fix attempts.
+Branches are updated by merging the base in, never by rebasing or
+force-pushing.
 
-`verdict.mjs` lives in my dotfiles (`~/dotfiles/machine/verdict/`), with the
-hook that refuses to open a PR or mark it ready until the head has a PASS
-verdict.
+The ship-time verifier is `verify.sh` in my dotfiles
+(`~/dotfiles/machine/verdict/`). No hook gates a PR; the verdict is a comment
+on it.
 
 ## Install
 

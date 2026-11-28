@@ -1,6 +1,6 @@
 #!/bin/sh
 # Commits screenshots to the repository's pr-assets branch, without touching HEAD, the index or the working tree, and
-# prints the image URLs and the push command. It never pushes: the push goes through the outward guard like any other.
+# prints the image URLs and the push command. It never pushes: you run the push it prints.
 #   pr-assets <head-sha> <file>...    run from the repository; files land at <head-sha>/<file name>
 # The URLs are github.com/<owner>/<repo>/blob/<commit>/<path>?raw=true. GitHub serves them to anyone signed in with
 # access to the repository, so they render inside a private repository's PR.

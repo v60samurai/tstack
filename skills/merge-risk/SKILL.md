@@ -16,11 +16,11 @@ metadata:
 
 Adapted from Warp's `merge-risk` skill (MIT, see `NOTICE`), which credits Matt Pocock's `pr` skill.
 
-Run it on the PR head after the verifier recorded PASS for that exact commit. The result is the first thing inside the PR body's Agent notes block.
+Run it on the PR head when `file-pr` writes the body, after the lead verified the change inline. The result is the first thing inside the PR body's Agent notes block.
 
 ## Gather
 
-1. **The verdict.** `node ~/dotfiles/machine/verdict/verdict.mjs show` prints the record for HEAD (the verdict, its skill and stamp) and `evidence_dir`, the folder `~/.local/state/pr-verdicts/<repo>/<branch>/<sha>.evidence/`. Read `evidence.md` there. This is the Verification input. Do not re-judge it.
+1. **The verification.** The lead's own `verify-<app>` run on this HEAD (its evidence folder, which the verify skill names) and, when the PR is re-scored later, the non-author verifier's `PASS`, `PASS+NOTES` or `FAIL` comment on the PR for this head. This is the Verification input. Do not re-judge it.
 2. **The sensitive areas.** Run `scripts/sensitive-areas` next to this file from the repository root. It prints `<area>\t<path>\t<why>` for every changed path that touches auth, permissions, secrets, payments, PII, migrations, dependencies or infra/config, and `none` otherwise.
 3. **The change.** Read `git diff origin/<base>...HEAD`, the commit messages and the source issue or spec when there is one.
 
@@ -32,10 +32,10 @@ What low risk means for each one:
 - **Impact** (large ⚠️ / medium 👀 / small ✅). The scope is contained and away from sensitive code. Think about blast radius: consumers that break, layout shift, mobile, other repositories that read this one.
   - Name every area `sensitive-areas` printed, with its paths, as a gap. Add any area you find by reading that the script missed. Never drop one the script printed. If a hit is a false positive, keep it and say why in a few words.
   - Call out anything that widens access, weakens validation, or logs sensitive data. A touched sensitive area makes Impact at least medium.
-- **Verification** (poor ⚠️ / decent 👀 / good ✅). Take it from the verdict record and `evidence.md` only.
-  - Good: the verdict is PASS for this exact HEAD, stamped by an agent other than the author, and the evidence drives every behavior the change promises.
-  - Decent: PASS, but the evidence leaves a promised behavior or an edge case undriven. Name each one.
-  - Poor: no verdict for HEAD, a verdict that is not PASS, or a PASS whose evidence does not drive the change. A user-visible change with no screenshot or recording, and a change that could affect performance with no measurement, are poor.
+- **Verification** (poor ⚠️ / decent 👀 / good ✅). Take it from the verify evidence for this HEAD only.
+  - Good: the evidence drives every behavior the change promises on the real surface, and any non-author verdict on this head is `PASS`.
+  - Decent: the evidence leaves a promised behavior or an edge case undriven, or the non-author verdict is `PASS+NOTES`. Name each gap.
+  - Poor: no verify run on this HEAD, a `FAIL`, or evidence that does not drive the change. A user-visible change with no screenshot or recording, and a change that could affect performance with no measurement, are poor.
 - **Rollback cost** (high ⚠️ / medium 👀 / low ✅). A two-way door is cheap to walk back. Destructive actions, data migrations, published releases and anything other systems start depending on at once are one-way doors.
 - **Error detection** (poor ⚠️ / decent 👀 / good ✅ / N/A ✅). If this breaks in production, someone finds out before users report it. Look for swallowed errors and fallbacks that hide breakage.
 

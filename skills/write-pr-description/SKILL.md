@@ -20,7 +20,7 @@ A PR body gives the reviewer what the diff cannot: why the change exists, what i
 ```bash
 git --no-pager log origin/<base>..HEAD        # commit bodies first, they carry the why
 git --no-pager diff origin/<base>...HEAD --stat
-node ~/dotfiles/machine/verdict/verdict.mjs show   # the verdict, checks and regression for HEAD
+ls <the verify skill's evidence folder for this HEAD>   # what the lead's verify run drove, and the regression runs
 ```
 
 Every factual claim in the body is checked before it goes in, against the code or a run. A commit message saying "matches the pattern in this file" is a claim about code, and often wrong. Check by looking, not by reasoning:
@@ -52,9 +52,7 @@ This is the content of the Agent notes block, in this order. Drop any section th
 3. **Decisions.** Each choice that had a real alternative, and why the alternative lost. This is the content the diff can never recover. Where there was no real alternative, state the decision plainly and do not invent one.
 4. **Blast radius.** What this can break beyond the files it touches: callers, consumers, other repositories, data, permissions. For a permissions change, say what is now allowed that was not, and what is now refused that was allowed. Name behavior changes that are side effects of the main change.
 5. **Look here first.** The one to three places where a mistake is most likely or most expensive, with file links, and what you are unsure of. On a large PR, add a reading order. See [references/review-guide.md](references/review-guide.md).
-6. **Verification.** The output of `verdict.mjs body`, unedited. It brings its own `## Verification` heading, so do not write another. It carries the verified commit, the verdict, the verify evidence, the check results and the followups. When something was not run, the merge-risk Verification gaps already say so. Do not repeat them.
-
-Followups live outside git, next to the verdict record. `verdict.mjs body` copies them into the Verification section. Do not move them anywhere else and do not fix them in this PR.
+6. **Verification.** Under one `## Verification` heading: the commit you verified, what the lead's `verify-<app>` run drove and its proving output, the checks that ran, and for a fix the regression test failing before and passing after. End with one line saying the non-author verdict is posted on the PR as a comment. When something was not run, the merge-risk Verification gaps already say so. Do not repeat them. Nice-to-haves go in a short Followups list here, never fixed in this PR.
 
 ## 4. Prose
 
@@ -78,6 +76,6 @@ Rough lengths: a mechanical change is a short paragraph, a focused fix or featur
 
 - Does every claim trace to code you read or a run you can name?
 - Does the Verification section describe what ran, and say plainly what did not?
-- Is the merge-risk block first inside Agent notes, and the `verdict.mjs body` output present, unedited, and the only `## Verification` heading?
+- Is the merge-risk block first inside Agent notes, and is there exactly one `## Verification` heading, naming the verified commit?
 - Does the body match the branch as it stands now?
 - Did cutting remove a decision, a rejected alternative or an open question? Put it back.

@@ -21,8 +21,9 @@ GOOD
 
 > ✅ perf(server): cut websocket frame size by 70%+ with gzipping
 
-File only after the verifier recorded PASS for the exact HEAD (full-send
-steps 2 and 3). Every body has this layout, top to bottom, and nothing else
+File after the lead verified the exact HEAD inline with the repo's
+`verify-<app>` skill (full-send step 2). The non-author verifier runs on the
+PR once it is open and posts its verdict there (full-send step 4). Every body has this layout, top to bottom, and nothing else
 outside the Agent notes block.
 
 1. **Title and first line, Harshit's.** Draft a title and a one-line summary
@@ -33,15 +34,15 @@ outside the Agent notes block.
    `(agent draft)`, so he knows to rewrite them.
 2. **Before | After table, only for a change visible in the UI.** One row per
    screen or state that changed. The After images come from the
-   `verify-<app>` evidence for this exact commit (`verdict.mjs show` names
-   `evidence_dir`). For Before, run the same journey of the same
+   `verify-<app>` evidence for this exact commit (the folder the verify skill
+   names). For Before, run the same journey of the same
    `verify-<app>` skill on the base branch, in its own worktree, and capture
    the same screens. Upload both with `scripts/pr-assets <head-sha> <files>`.
    It commits them to the repository's `pr-assets` branch without touching
    your checkout and prints one `github.com/<owner>/<repo>/blob/<commit>/<path>?raw=true`
    URL per file. GitHub serves those to anyone signed in with access to the
    repository, so they render in a private repository's PR. Push that branch
-   with the command it prints, through the outward guard like any push. Pass
+   with the command it prints. Pass
    each screen to `pr-body` as `--row "<label>|<before-url>|<after-url>"`.
    Skip the table entirely when nothing visible changed.
 3. **Prototype link, only with preview deploys.** If the repository deploys
@@ -51,10 +52,10 @@ outside the Agent notes block.
    PR. When the repository has none, leave the line out and build nothing.
 4. **Everything else in one `<details><summary>Agent notes</summary>` block:**
    the `merge-risk` block first, then the `write-pr-description` body (why,
-   decisions, blast radius, where to look first), then the output of
-   `node ~/dotfiles/machine/verdict/verdict.mjs body` run on the head,
-   unedited. That output is the Verification section, with the verdict, the
-   evidence links, the checks and the followups. When the repository's PR
+   decisions, blast radius, where to look first), then its Verification
+   section: the verified commit, what the lead's verify run drove, the
+   checks, and for a fix the regression test failing before and passing
+   after. When the repository's PR
    template has required sections, answer them inside this block, unless the
    template says they must sit at the top level.
 
@@ -77,13 +78,12 @@ harness's own attribution line if the harness requires one.
 Before submission, check the title, description, quotes, and attachments for
 secrets and private details.
 
-Open a real PR rather than a draft so review bots run, unless the user or the
-repository asks for a draft. A hook refuses
-`gh pr create` and its REST equivalent until `verdict.mjs gate` passes for the
-head. If `gh pr create` fails
+Open the PR as a draft (`gh pr create --draft`). Harshit marks it ready and
+merges. If `gh pr create` fails
 because the GraphQL rate limit is used up, open it through REST with
-`gh api repos/<owner>/<repo>/pulls -f title=... -f head=... -f base=... -F body=@<file>`. If the user also asked
-to babysit it, continue with the `babysit-pr` skill.
+`gh api repos/<owner>/<repo>/pulls -f title=... -f head=... -f base=... -F body=@<file>`. Then run the
+non-author verifier on it (full-send step 4) and continue with the
+`babysit-pr` skill.
 
 Do not post a follow-up PR comment unless it serves the user's request. When a
 comment is needed, use the `leaving-pr-comments` skill.

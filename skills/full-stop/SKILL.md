@@ -32,9 +32,9 @@ cannot prevent automatic merging, report the blocker before proceeding.
 Use full-send's merge gate as the readiness check. Replace its merge and
 final report steps with a handoff. Proof must cover the final diff, and
 review bots must have finished on the final head. The final head needs its
-own PASS verdict, so after any new commit, including a review fix, a CI fix
-or a merge of the base, run full-send's steps 2 and 3 again before you call
-the PR ready.
+own non-author `PASS` or `PASS+NOTES` on the PR, so after any new commit,
+including a review fix, a CI fix or a merge of the base, run full-send's
+steps 2 and 4 again before you call the PR ready.
 
 Fetch the target branch and check the live PR's head, base, checks, reviews,
 and mergeability. Confirm it is open, not a draft, and not set to merge
