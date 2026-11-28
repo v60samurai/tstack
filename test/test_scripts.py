@@ -203,6 +203,9 @@ class PrBody(unittest.TestCase):
             "Adds a retry.\n\n| A | B |\n| - | - |\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "Before | After",
             "## Summary\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "line 1",
             "Adds a retry.\n\n<details><summary>Agent notes</summary>\n\nWhy.\n\n</details>\n": "merge-risk",
+            "Adds a retry.\n\nPrototype: https://pr-1.example.app\n\n" + TABLE + "\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "the table goes above the Prototype line",
+            "Adds a retry.\n\nPrototype: https://a.example.app\n\nPrototype: https://b.example.app\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "only one Prototype line",
+            "Adds a retry.\n\n<details><summary>Agent notes</summary>\n" + NOTES + "\n</details>\n": "blank line after the Agent notes summary",
             "Adds a retry.\n## Why\nOutside the block.\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "one line",
             "Adds a retry.\n\n| Before | After | Extra |\n| --- | --- | --- |\n| a | b | c |\n\n<details><summary>Agent notes</summary>\n\n" + NOTES + "\n</details>\n": "Before | After",
         }

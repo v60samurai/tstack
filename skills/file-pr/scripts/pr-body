@@ -52,16 +52,26 @@ def problems(body, title=None):
     rest = head.split("\n")[1:]
     if rest and rest[0].strip():
         out.append("the summary must be one line, followed by a blank line")
-    rows = [line.strip() for line in rest if line.strip().startswith("|")]
-    for line in [line.strip() for line in rest if line.strip() and not line.strip().startswith("|")]:
-        if not re.fullmatch(r"Prototype: https?://\S+", line):
+    rows, prototypes = [], 0
+    for line in [line.strip() for line in rest if line.strip()]:
+        if line.startswith("|"):
+            if prototypes:
+                out.append("the table goes above the Prototype line")
+            rows.append(line)
+        elif re.fullmatch(r"Prototype: https?://\S+", line):
+            prototypes += 1
+        else:
             out.append(f"outside Agent notes only the summary, the table and the Prototype line may appear: {line[:60]}")
+    if prototypes > 1:
+        out.append("there can be only one Prototype line")
     if rows:
         cells = lambda row: [c.strip() for c in row.strip("|").split("|")]
         if cells(rows[0]) != ["Before", "After"]:
             out.append("the table header must be exactly | Before | After |")
         if any(len(cells(row)) != 2 for row in rows):
             out.append("every table row must have exactly two cells, Before and After")
+    if not notes.startswith("\n\n"):
+        out.append("leave a blank line after the Agent notes summary, or GitHub shows its markdown as plain text")
     if "Merge risk:" not in notes:
         out.append("the Agent notes block has no merge-risk block")
     if "## Verification" not in notes:
