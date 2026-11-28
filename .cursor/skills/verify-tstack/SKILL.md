@@ -84,12 +84,12 @@ Stop only what this run started, remove its scratch folder, and show that the ev
 
 ```sh
 RUN_ID=<id>; . "${TMPDIR:-/tmp}/verify-tstack-$RUN_ID/env"
-[ ! -f "$run/pids" ] || while read -r pid start; do [ "$(started "$pid")" = "$start" ] && kill "$pid"; done < "$run/pids"
+[ ! -f "$run/pids" ] || while read -r pid start; do if [ -n "$start" ] && [ "$(started "$pid")" = "$start" ]; then kill "$pid"; else echo "cleanup: pid $pid is not confirmed as this run's, left alone"; fi; done < "$run/pids"
 rm -rf "$run"
 ls "$ev"
 ```
 
-A pid is killed only when its start time still matches the one `track` recorded, so a reused pid is left alone. Run cleanup after a failed attempt too.
+A pid is killed only when its start time still matches the one `track` recorded, so a reused pid is left alone. With no recorded start time, as in a sandbox that denies `ps`, cleanup leaves the pid alone and prints it, so stop that process by the handle you started it with. Run cleanup after a failed attempt too.
 
 ## Helpers
 

@@ -146,5 +146,39 @@ class ConflictCheck(unittest.TestCase):
         self.assertIn("resolved", r.stdout)
 
 
+class VerifySkillCleanup(unittest.TestCase):
+    """Runs the cleanup line verify-tstack's SKILL.md prints, on a process this test owns, with a stand-in ps."""
+
+    def signalled(self, ps_body, record):
+        lines = (ROOT / ".cursor/skills/verify-tstack/SKILL.md").read_text().splitlines()
+        started = next(l for l in lines if l.startswith("started()"))
+        cleanup = next(l for l in lines if l.startswith('[ ! -f "$run/pids" ]'))
+        with tempfile.TemporaryDirectory() as run:
+            ps = Path(run, "ps")
+            ps.write_text(f"#!/bin/sh\n{ps_body}\n")
+            ps.chmod(0o755)
+            child = subprocess.Popen(["sleep", "30"])
+            try:
+                Path(run, "pids").write_text(f"{child.pid} {record}\n")
+                env = {**os.environ, "run": run, "PATH": f"{run}:{os.environ['PATH']}"}
+                subprocess.run(["sh", "-c", f"{started}\n{cleanup}"], env=env, capture_output=True)
+                try:
+                    child.wait(timeout=0.5)
+                    return True
+                except subprocess.TimeoutExpired:
+                    return False
+            finally:
+                child.kill()
+                child.wait()
+
+    def test_no_recorded_start_time_and_ps_denied_leaves_the_process_alone(self):
+        self.assertFalse(self.signalled("exit 1", ""))
+
+    def test_matching_start_time_is_stopped_and_a_reused_pid_is_left_alone(self):
+        ps = "echo 'Sat Nov 28 20:00:00 2026'"
+        self.assertTrue(self.signalled(ps, "Sat Nov 28 20:00:00 2026"))
+        self.assertFalse(self.signalled(ps, "Fri Nov 27 09:00:00 2026"))
+
+
 if __name__ == "__main__":
     unittest.main()
