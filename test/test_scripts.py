@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 AREAS = ROOT / "skills/merge-risk/scripts/sensitive-areas"
@@ -268,6 +269,17 @@ class PrBody(unittest.TestCase):
         self.assertIn("| **Signed in \\| dark**<br>![Signed in \\| dark, before](<https://x.test/b.png>) | **Signed in \\| dark**<br>", body)
         self.assertEqual(self.check(body).returncode, 0, self.check(body).stderr)
 
+    def test_a_row_label_with_a_line_break_is_refused(self):
+        for brk in ("\n", "\r", "\r\n"):
+            r = self.assemble("--row", f"Home{brk}page|https://x.test/b.png|https://x.test/a.png")
+            self.assertEqual((r.returncode, r.stdout), (1, ""), repr(brk))
+
+    def test_assemble_never_prints_a_body_check_refuses(self):
+        for label in ("Home", "Home**", "a, before](<x>)", "back\\\\slash", "&lt;", "`code`", "![x](<y>)"):
+            r = self.assemble("--row", f"{label}|https://x.test/b.png|https://x.test/a.png")
+            if r.returncode == 0:
+                self.assertEqual(self.check(r.stdout).returncode, 0, (label, r.stdout))
+
     def test_summary_rules(self):
         for bad in ("Adds a retry \u2014 for uploads.", "## Summary", "- adds a retry", ""):
             self.assertEqual(self.assemble(summary=bad).returncode, 1, bad)
@@ -301,6 +313,24 @@ class PrAssets(unittest.TestCase):
         r2 = sh(d, "sh", str(PR_ASSETS), "def456", f"{shots}/after-home.png", check=False)
         self.assertEqual(sh(d, "git", "rev-parse", "pr-assets^").stdout.strip(), commit, "a second upload builds on the first")
         self.assertIn(f"{head}/before-home.png", sh(d, "git", "ls-tree", "-r", "--name-only", "pr-assets").stdout)
+
+    def test_a_file_name_with_spaces_or_markup_gives_a_url_pr_body_takes(self):
+        d = repo({"README.md": "x\n"})
+        sh(d, "git", "remote", "add", "origin", "https://github.com/acme/widgets.git")
+        head = sh(d, "git", "rev-parse", "HEAD").stdout.strip()
+        shots = tempfile.mkdtemp()
+        names = ["Before home.png", "a<b>#1?.png", "caf\u00e9 100%.png"]
+        for n in names:
+            Path(shots, n).write_bytes(b"\x89PNG")
+        r = sh(d, "sh", str(PR_ASSETS), head, *[f"{shots}/{n}" for n in names], check=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        urls = [l for l in r.stdout.splitlines() if l.startswith("https://")]
+        self.assertEqual([unquote(urlsplit(u).path.rsplit("/", 1)[1]) for u in urls], names)
+        notes = Path(shots, "notes.md")
+        notes.write_text(NOTES)
+        for u in urls:
+            r = subprocess.run([sys.executable, str(PR_BODY), "assemble", "--summary", "Adds a greeting.", "--notes", str(notes), "--row", f"Home|{u}|{u}"], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, (u, r.stderr))
 
 
 if __name__ == "__main__":

@@ -44,6 +44,8 @@ def row(spec):
     if len(parts) != 3 or not all(parts):
         raise Refused(f'--row takes "label|before-url|after-url", got {spec!r}')
     label, before, after = parts
+    if re.search(r"[\r\n]", label):
+        raise Refused(f"--row label must be one line: {label!r}")
     for url in (before, after):
         if not URL.fullmatch(url):
             raise Refused(f"--row image URL has a space or angle bracket: {url!r}")
@@ -128,7 +130,9 @@ def main():
         if args.cmd == "assemble":
             rows = [row(r) for r in args.row]
             notes = open(args.notes, newline="").read().replace("\r\n", "\n")
-            sys.stdout.write(assemble(args.summary, notes, rows, args.preview, args.agent_draft))
+            body = assemble(args.summary, notes, rows, args.preview, args.agent_draft)
+            check(body)  # never print a body check would refuse
+            sys.stdout.write(body)
         else:
             # newline="": compare the file's real bytes, so a CRLF copy is not silently read as the LF original.
             check(open(args.body, newline="").read())
