@@ -21,7 +21,7 @@ prove that the PR still belongs in the product.
   base branch, or expanding scope.
 - Never rebase and never force-push. Bring the branch up to date by merging
   the base branch in (`git merge origin/<base>`) and pushing normally. A
-  request to rebase means this merge. A hook refuses every force push.
+  request to rebase means this merge.
 - Do not post a PR comment unless the user asked for one. Use the
   `leaving-pr-comments` skill for every comment posted on the user's behalf.
 

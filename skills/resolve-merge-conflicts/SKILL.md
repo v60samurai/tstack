@@ -13,7 +13,7 @@ metadata:
 
 Adapted from Warp's `resolve-merge-conflicts` skill (MIT, see `NOTICE`).
 
-This flow only merges. A branch is brought up to date with `git merge origin/<base>`, never a rebase, and pushed normally. A hook refuses every force push. `restack.sh` stops with nothing changed, so start its merge again with the command it printed.
+This flow only merges. A branch is brought up to date with `git merge origin/<base>`, never a rebase, and pushed normally. Never force-push. `restack.sh` stops with nothing changed, so start its merge again with the command it printed.
 
 `scripts/extract_conflict_context.py` sits next to this file. Below, `ctx` means `python3 <this skill's folder>/scripts/extract_conflict_context.py`. Run it from the repository root.
 
