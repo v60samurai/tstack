@@ -81,7 +81,7 @@ secrets and private details.
 Open the PR as a draft (`gh pr create --draft`). Harshit marks it ready and
 merges. If `gh pr create` fails
 because the GraphQL rate limit is used up, open it through REST with
-`gh api repos/<owner>/<repo>/pulls -f title=... -f head=... -f base=... -F body=@<file>`. Then run the
+`gh api repos/<owner>/<repo>/pulls -f title=... -f head=... -f base=... -F body=@<file> -F draft=true`. Then run the
 non-author verifier on it (full-send step 4) and continue with the
 `babysit-pr` skill.
 

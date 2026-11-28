@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -331,6 +332,20 @@ class PrAssets(unittest.TestCase):
         for u in urls:
             r = subprocess.run([sys.executable, str(PR_BODY), "assemble", "--summary", "Adds a greeting.", "--notes", str(notes), "--row", f"Home|{u}|{u}"], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, (u, r.stderr))
+
+
+class PrFlowDocs(unittest.TestCase):
+    def test_every_command_that_opens_a_pr_opens_a_draft(self):
+        text = (ROOT / "skills/file-pr/SKILL.md").read_text()
+        rest = re.search(r"gh api repos/[^`]*?/pulls -f title[^`]*", text).group(0)
+        self.assertIn("-F draft=true", rest)
+        self.assertIn("gh pr create --draft", text)
+
+    def test_council_points_at_the_step_that_gets_the_non_author_verdict(self):
+        step = re.search(r"full-send's step (\d+) gets", (ROOT / "skills/council/SKILL.md").read_text())
+        self.assertIsNotNone(step)
+        heading = re.search(rf"^{step.group(1)}\. \*\*(.+?)\*\*", (ROOT / "skills/full-send/SKILL.md").read_text(), re.M)
+        self.assertEqual(heading.group(1), "Get the non-author verdict.")
 
 
 if __name__ == "__main__":
