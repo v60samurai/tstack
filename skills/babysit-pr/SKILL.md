@@ -98,8 +98,7 @@ Screenshots and videos help as well, when you have a way to upload them.
 
 Keep the PR at the size the user's goal needs. Review loops tend to grow a
 PR one cheap-looking fix at a time. Fix real bugs in the intended case.
-Decline the rest with a written reason, and log each one with
-`node ~/dotfiles/machine/verdict/verdict.mjs followup "<text>"`:
+Decline the rest with a written reason, and list them as follow-ups:
 unneeded tests, guards for edge cases that do not matter, extra integration
 or compatibility, and small performance costs. Prefer the fix that deletes or
 narrows code.
@@ -109,6 +108,9 @@ narrows code.
 Keep an eye on changes to `main` and merge it into the branch when needed
 (`git merge origin/<base>`), then push normally. Never rebase or force-push.
 When the merge stops on conflicts, resolve them before you push.
+Before each commit, stage the change and run `git diff --cached --check`. It
+fails on conflict markers that are still staged, even when the working copy is
+already fixed. Fix what it names, stage again, and rerun it until it passes.
 `pr-wait` reports when new base commits touch this PR's files, and when the PR
 becomes BEHIND or DIRTY.
 `watch_pull_request` reports conflicts only, so check for BEHIND yourself
@@ -118,7 +120,8 @@ user, and ask before closing the PR unless closure was explicitly authorized.
 
 If nothing has changed, stay quiet rather than posting filler comments. Stop
 when `pr-wait` exits 0, or in T3 Code when the merge gate passes on the latest
-head.
+head. The merge gate is: required checks green, no unresolved threads, and not
+BEHIND or DIRTY.
 
 Merge only when the user explicitly requested it; otherwise report that the PR
 is ready. Right before a merge, run `git fetch` and

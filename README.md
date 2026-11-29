@@ -12,10 +12,6 @@ not.
 | `council` | "council" | Gets review from three models from different providers. Runs only when you ask. |
 | `babysit-pr` | "babysit" | Watches a PR through CI and review bots, and fixes the real findings. |
 | `leaving-pr-comments` | (automatic) | Formats comments that an agent posts on your behalf. |
-| `validate-changes-match-specs` | (used by the verifier) | Drives a branch's PRODUCT.md success criteria and reports each mismatch a run proves. |
-
-`validate-changes-match-specs` is adapted from [Warp's common-skills](https://github.com/warpdotdev/common-skills)
-(MIT). It keeps Warp's license in its `NOTICE` file.
 
 Some skills call others. Install the ones they need too:
 
@@ -24,12 +20,12 @@ Some skills call others. Install the ones they need too:
 ## Install
 
 ```bash
-git clone https://github.com/t3dotgg/tstack
+git clone https://github.com/v60samurai/tstack
 cp -R tstack/skills/* ~/.claude/skills/   # Claude Code
 cp -R tstack/skills/* ~/.codex/skills/    # Codex
 ```
 
-Upgrading a copied install? Move these removed skills out of both folders, since copying does not delete them: `file-pr`, `full-send`, `full-stop`, `merge-risk`, `modernize`, `resolve-merge-conflicts`, `takeover` and `write-pr-description`.
+Upgrading a copied install? Move these removed skills out of both folders, since copying does not delete them: `file-pr`, `full-send`, `full-stop`, `merge-risk`, `modernize`, `resolve-merge-conflicts`, `takeover`, `validate-changes-match-specs` and `write-pr-description`.
 
 ## Requirements
 
