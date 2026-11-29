@@ -35,22 +35,6 @@ Some skills call others. Install the ones they need too:
 - `file-pr` uses `merge-risk` and `write-pr-description`.
 - `modernize` and `babysit-pr` use `resolve-merge-conflicts`.
 
-## How a change is proven
-
-A change is proven by running it, not by agents reading it. `full-send` runs
-the repo's checks on the exact head with `verdict.mjs checks`. For a fix, it
-also proves the new test fails on the base with `verdict.mjs regression`. A
-fresh agent that did not write the code then runs the repo's `verify-<app>`
-skill like a user and records a PASS, ISSUES or BLOCKED verdict for that
-commit. A review finding counts only with a failing test, a repro script, or
-real command output. Every new commit needs a new verdict, and a branch stops
-after three verdicts that are not PASS. Branches are updated by merging the
-base in, never by rebasing or force-pushing.
-
-`verdict.mjs` lives in my dotfiles (`~/dotfiles/machine/verdict/`), with the
-hook that refuses to open a PR or mark it ready until the head has a PASS
-verdict.
-
 ## Install
 
 ```bash
