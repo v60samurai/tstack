@@ -108,8 +108,7 @@ narrows code.
 
 Keep an eye on changes to `main` and merge it into the branch when needed
 (`git merge origin/<base>`), then push normally. Never rebase or force-push.
-When the merge stops on conflicts, resolve them with the
-`resolve-merge-conflicts` skill.
+When the merge stops on conflicts, resolve them before you push.
 `pr-wait` reports when new base commits touch this PR's files, and when the PR
 becomes BEHIND or DIRTY.
 `watch_pull_request` reports conflicts only, so check for BEHIND yourself
@@ -120,13 +119,6 @@ user, and ask before closing the PR unless closure was explicitly authorized.
 If nothing has changed, stay quiet rather than posting filler comments. Stop
 when `pr-wait` exits 0, or in T3 Code when the merge gate passes on the latest
 head.
-
-Ready also needs a fresh PASS verdict for the head. Verdicts are keyed by
-commit, so every fix or merge of the base leaves the new head without one.
-Before you call the PR ready, run `verdict.mjs checks` on the new head, then
-have a fresh agent that did not write the code run the repo's `verify-<app>`
-skill and record the verdict (full-send steps 2 and 3). A hook refuses
-`gh pr ready` until `verdict.mjs gate` passes for the head.
 
 Merge only when the user explicitly requested it; otherwise report that the PR
 is ready. Right before a merge, run `git fetch` and

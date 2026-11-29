@@ -6,8 +6,7 @@ description: Trigger this if the user says 'council'.
 # Council
 
 Run council only when the user says "council". Never start it on your own,
-for example because a diff looks risky. It never replaces the verify verdict
-that full-send's steps 2 and 3 record.
+for example because a diff looks risky.
 
 Before an audit, address outstanding PR comments, fix known issues, and run
 relevant checks. Give council the updated implementation; do not defer known
