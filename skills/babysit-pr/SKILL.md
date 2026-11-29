@@ -54,6 +54,10 @@ unresolved threads, PR closed), and 2 on bad input.
   Macroscope.
 - `any-change`: exit on the first event.
 
+pr-wait --until green covers checks only. After it exits 0, confirm the rest
+of the merge gate yourself (no unresolved review threads, and mergeStateStatus
+is not BEHIND or DIRTY) before reporting ready.
+
 In Claude Code, run it with the Monitor tool (`timeout_ms: 3600000`), so each
 line wakes you. Without a monitor, run it as one long command. It ends on its
 own.
